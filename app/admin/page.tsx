@@ -72,7 +72,7 @@ const loadDashboard = async (visitor: string | null) => {
   const db = await getDb()
   if (!db) return null
 
-  const [summary, daily, hourly, locations, devices, sources, actions, sessions] = (await Promise.all([
+  const [summary, daily, hourly, locations, networks, devices, sources, actions, sessions] = (await Promise.all([
     db`
       SELECT
         COUNT(DISTINCT visitor_id) AS visitors,
@@ -116,6 +116,13 @@ const loadDashboard = async (visitor: string | null) => {
       ORDER BY visitors DESC
       LIMIT 20`,
     db`
+      SELECT COALESCE(network, 'Desconocida') AS network, COUNT(DISTINCT visitor_id) AS visitors
+      FROM events
+      WHERE created_at > now() - make_interval(days => ${RANGE_DAYS})
+      GROUP BY 1
+      ORDER BY visitors DESC
+      LIMIT 15`,
+    db`
       SELECT device, os, browser, context->>'deviceModel' AS model, context->>'screen' AS screen,
         COUNT(DISTINCT visitor_id) AS visitors
       FROM events
@@ -146,6 +153,8 @@ const loadDashboard = async (visitor: string | null) => {
           MAX(created_at) AS last_at,
           COUNT(*) AS event_count,
           (ARRAY_AGG(ip ORDER BY created_at))[1] AS ip,
+          (ARRAY_AGG(network ORDER BY created_at) FILTER (WHERE network IS NOT NULL))[1] AS network,
+          (ARRAY_AGG(network_range ORDER BY created_at) FILTER (WHERE network_range IS NOT NULL))[1] AS network_range,
           (ARRAY_AGG(city ORDER BY created_at))[1] AS city,
           (ARRAY_AGG(region ORDER BY created_at))[1] AS region,
           (ARRAY_AGG(country ORDER BY created_at))[1] AS country,
@@ -176,7 +185,7 @@ const loadDashboard = async (visitor: string | null) => {
       LIMIT 100`
   ])) as Row[][]
 
-  return { summary: summary[0] ?? {}, daily, hourly, locations, devices, sources, actions, sessions }
+  return { summary: summary[0] ?? {}, daily, hourly, locations, networks, devices, sources, actions, sessions }
 }
 
 const Card = ({ label, value }: { label: string; value: unknown }) => (
@@ -281,6 +290,10 @@ export default async function AdminPage({ searchParams }: { searchParams: { visi
               />
             </Section>
 
+            <Section title='Red / proveedor de internet'>
+              <CountList rows={data.networks} label={(row) => str(row.network)} count='visitors' />
+            </Section>
+
             <Section title='Dispositivos'>
               <CountList
                 rows={data.devices}
@@ -336,6 +349,8 @@ export default async function AdminPage({ searchParams }: { searchParams: { visi
 
                     <dl className='mt-2 grid grid-cols-2 gap-x-4 gap-y-1 md:grid-cols-4'>
                       <Detail label='IP' value={str(session.ip)} />
+                      <Detail label='Red / proveedor' value={str(session.network)} />
+                      <Detail label='Rango de la red' value={str(session.network_range)} />
                       <Detail
                         label='Ubicación'
                         value={
@@ -366,7 +381,7 @@ export default async function AdminPage({ searchParams }: { searchParams: { visi
                       <Detail label='Idioma / zona' value={`${str(context.language)} / ${str(context.timezone)}`} />
                       <Detail
                         label='Conexión / equipo'
-                        value={`${str(context.connection)} ${context.downlinkMbps ? `${String(context.downlinkMbps)} Mbps` : ''} · ${str(context.cpuCores)} núcleos · ${str(context.deviceMemoryGb)} GB`}
+                        value={`${context.connectionType ? `${String(context.connectionType)} · ` : ''}${str(context.connection)} ${context.downlinkMbps ? `${String(context.downlinkMbps)} Mbps` : ''} · ${str(context.cpuCores)} núcleos · ${str(context.deviceMemoryGb)} GB`}
                       />
                       <Detail
                         label='Otros'

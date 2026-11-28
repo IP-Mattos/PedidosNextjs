@@ -30,7 +30,9 @@ const createSchema = async (sql: Sql) => {
       ADD COLUMN IF NOT EXISTS postal_code TEXT,
       ADD COLUMN IF NOT EXISTS latitude TEXT,
       ADD COLUMN IF NOT EXISTS longitude TEXT,
-      ADD COLUMN IF NOT EXISTS context JSONB NOT NULL DEFAULT '{}'::jsonb`
+      ADD COLUMN IF NOT EXISTS context JSONB NOT NULL DEFAULT '{}'::jsonb,
+      ADD COLUMN IF NOT EXISTS network TEXT,
+      ADD COLUMN IF NOT EXISTS network_range TEXT`
   await sql`CREATE INDEX IF NOT EXISTS events_created_at_idx ON events (created_at DESC)`
   await sql`CREATE INDEX IF NOT EXISTS events_visitor_idx ON events (visitor_id)`
   await sql`CREATE INDEX IF NOT EXISTS events_session_idx ON events (session_id)`

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getDb } from '@/lib/db'
 import { BOT_USER_AGENT } from '@/lib/bots'
+import { lookupNetwork } from '@/lib/network'
 
 const ALLOWED_EVENTS = new Set([
   'Page View',
@@ -91,10 +92,29 @@ export async function POST(req: NextRequest) {
   const ip = (req.headers.get('x-real-ip') ?? req.headers.get('x-forwarded-for')?.split(',')[0] ?? '').trim() || null
   const { device, browser, os } = parseUserAgent(userAgent)
   try {
+    // Resolve the network owner once per IP: reuse a stored lookup when there is one.
+    let network: string | null = null
+    let networkRange: string | null = null
+    if (ip) {
+      const known = (await db`
+        SELECT network, network_range FROM events WHERE ip = ${ip} AND network IS NOT NULL ORDER BY id DESC LIMIT 1`) as Record<
+        string,
+        string | null
+      >[]
+      if (known[0]) {
+        network = known[0].network
+        networkRange = known[0].network_range
+      } else if (name === 'Page View') {
+        const info = await lookupNetwork(ip)
+        network = info.network
+        networkRange = info.range
+      }
+    }
+
     await db`
       INSERT INTO events (
         name, visitor_id, session_id, path, props, context, country, region, city, postal_code,
-        latitude, longitude, ip, user_agent, device, browser, os, referrer
+        latitude, longitude, ip, network, network_range, user_agent, device, browser, os, referrer
       )
       VALUES (
         ${name}, ${visitorId}, ${sessionId}, ${clip(body.path, 200)}, ${JSON.stringify(sanitizeProps(body.props))}::jsonb,
@@ -102,7 +122,7 @@ export async function POST(req: NextRequest) {
         ${geoHeader(req, 'x-vercel-ip-country')}, ${geoHeader(req, 'x-vercel-ip-country-region')},
         ${geoHeader(req, 'x-vercel-ip-city')}, ${geoHeader(req, 'x-vercel-ip-postal-code')},
         ${geoHeader(req, 'x-vercel-ip-latitude')}, ${geoHeader(req, 'x-vercel-ip-longitude')},
-        ${ip}, ${userAgent.slice(0, 500)}, ${device}, ${browser}, ${os}, ${clip(body.referrer, 300)}
+        ${ip}, ${network}, ${networkRange}, ${userAgent.slice(0, 500)}, ${device}, ${browser}, ${os}, ${clip(body.referrer, 300)}
       )`
   } catch (error) {
     console.error('track: insert failed', error)

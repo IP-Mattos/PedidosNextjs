@@ -41,7 +41,7 @@ const storedId = (storage: Storage, key: string) => {
 const isAutomated = () => navigator.webdriver === true || BOT_USER_AGENT.test(navigator.userAgent)
 
 type NavigatorExtras = Navigator & {
-  connection?: { effectiveType?: string; downlink?: number; saveData?: boolean }
+  connection?: { type?: string; effectiveType?: string; downlink?: number; saveData?: boolean }
   deviceMemory?: number
   userAgentData?: {
     platform?: string
@@ -82,6 +82,7 @@ const collectContext = (): EventProps => {
     language: navigator.language,
     languages: navigator.languages?.join(',') ?? null,
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    connectionType: nav.connection?.type ?? null,
     connection: nav.connection?.effectiveType ?? null,
     downlinkMbps: nav.connection?.downlink ?? null,
     saveData: nav.connection?.saveData ?? null,
