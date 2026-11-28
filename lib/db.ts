@@ -23,7 +23,16 @@ const createSchema = async (sql: Sql) => {
       os TEXT,
       referrer TEXT
     )`
+  await sql`
+    ALTER TABLE events
+      ADD COLUMN IF NOT EXISTS ip TEXT,
+      ADD COLUMN IF NOT EXISTS user_agent TEXT,
+      ADD COLUMN IF NOT EXISTS postal_code TEXT,
+      ADD COLUMN IF NOT EXISTS latitude TEXT,
+      ADD COLUMN IF NOT EXISTS longitude TEXT,
+      ADD COLUMN IF NOT EXISTS context JSONB NOT NULL DEFAULT '{}'::jsonb`
   await sql`CREATE INDEX IF NOT EXISTS events_created_at_idx ON events (created_at DESC)`
+  await sql`CREATE INDEX IF NOT EXISTS events_visitor_idx ON events (visitor_id)`
   await sql`CREATE INDEX IF NOT EXISTS events_session_idx ON events (session_id)`
 }
 

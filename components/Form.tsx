@@ -57,9 +57,16 @@ const HomePage: React.FC = () => {
     paid: formData.pago,
     bags: Number(formData.cantidadBolsa) || 0,
     boxes: Number(formData.cantidadCaja) || 0,
+    amount: formData.pago ? null : formData.monto || null,
     packages: cleanFormData.fundasPaquetes.length,
+    packagesDetail: cleanFormData.fundasPaquetes.map((f) => `${f.cantidad}x ${f.paquete}`).join('; ') || null,
     beverages: cleanFormData.bebidas.length,
-    others: cleanFormData.otros.length
+    beveragesDetail: cleanFormData.bebidas.map((b) => `${b.cantidad}x ${b.bebida} ${b.tamaño}`).join('; ') || null,
+    others: cleanFormData.otros.length,
+    othersDetail: cleanFormData.otros.map((o) => o.descripcion).join('; ') || null,
+    nameFilled: formData.nombre.trim() !== '',
+    addressFilled: formData.direccion.trim() !== '',
+    phoneFilled: formData.telefono.trim() !== ''
   })
 
   const currentDate = format(new Date(), 'eeee d MMMM yyyy', { locale: es })

@@ -1,8 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getDb } from '@/lib/db'
+import { BOT_USER_AGENT } from '@/lib/bots'
 
-const ALLOWED_EVENTS = new Set(['Page View', 'Order Validated', 'PDF Downloaded', 'Validation Failed', 'Form Reset'])
-const MAX_BODY_BYTES = 4096
+const ALLOWED_EVENTS = new Set([
+  'Page View',
+  'Page Exit',
+  'Click',
+  'Field Filled',
+  'Field Changed',
+  'JS Error',
+  'Order Validated',
+  'PDF Downloaded',
+  'Validation Failed',
+  'Form Reset'
+])
+const MAX_BODY_BYTES = 16384
 
 const clip = (value: unknown, max: number) =>
   typeof value === 'string' && value.length > 0 ? value.slice(0, max) : null
@@ -42,8 +54,8 @@ const parseUserAgent = (ua: string) => ({
 const sanitizeProps = (props: unknown) => {
   const clean: Record<string, string | number | boolean | null> = {}
   if (!props || typeof props !== 'object' || Array.isArray(props)) return clean
-  for (const [key, value] of Object.entries(props).slice(0, 20)) {
-    if (typeof value === 'string') clean[key.slice(0, 40)] = value.slice(0, 200)
+  for (const [key, value] of Object.entries(props).slice(0, 40)) {
+    if (typeof value === 'string') clean[key.slice(0, 40)] = value.slice(0, 1000)
     else if (typeof value === 'number' || typeof value === 'boolean' || value === null) clean[key.slice(0, 40)] = value
   }
   return clean
@@ -67,20 +79,30 @@ export async function POST(req: NextRequest) {
     return new NextResponse(null, { status: 400 })
   }
 
+  const userAgent = req.headers.get('user-agent') ?? ''
+  if (!userAgent || BOT_USER_AGENT.test(userAgent)) return new NextResponse(null, { status: 204 })
+
   const db = await getDb().catch((error) => {
     console.error('track: database unavailable', error)
     return null
   })
   if (!db) return new NextResponse(null, { status: 204 })
 
-  const { device, browser, os } = parseUserAgent(req.headers.get('user-agent') ?? '')
+  const ip = (req.headers.get('x-real-ip') ?? req.headers.get('x-forwarded-for')?.split(',')[0] ?? '').trim() || null
+  const { device, browser, os } = parseUserAgent(userAgent)
   try {
     await db`
-      INSERT INTO events (name, visitor_id, session_id, path, props, country, region, city, device, browser, os, referrer)
+      INSERT INTO events (
+        name, visitor_id, session_id, path, props, context, country, region, city, postal_code,
+        latitude, longitude, ip, user_agent, device, browser, os, referrer
+      )
       VALUES (
         ${name}, ${visitorId}, ${sessionId}, ${clip(body.path, 200)}, ${JSON.stringify(sanitizeProps(body.props))}::jsonb,
+        ${JSON.stringify(sanitizeProps(body.context))}::jsonb,
         ${geoHeader(req, 'x-vercel-ip-country')}, ${geoHeader(req, 'x-vercel-ip-country-region')},
-        ${geoHeader(req, 'x-vercel-ip-city')}, ${device}, ${browser}, ${os}, ${clip(body.referrer, 300)}
+        ${geoHeader(req, 'x-vercel-ip-city')}, ${geoHeader(req, 'x-vercel-ip-postal-code')},
+        ${geoHeader(req, 'x-vercel-ip-latitude')}, ${geoHeader(req, 'x-vercel-ip-longitude')},
+        ${ip}, ${userAgent.slice(0, 500)}, ${device}, ${browser}, ${os}, ${clip(body.referrer, 300)}
       )`
   } catch (error) {
     console.error('track: insert failed', error)
