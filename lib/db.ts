@@ -1,0 +1,41 @@
+import { neon } from '@neondatabase/serverless'
+
+type Sql = ReturnType<typeof neon>
+
+let client: Sql | null = null
+let schemaReady: Promise<void> | null = null
+
+const createSchema = async (sql: Sql) => {
+  await sql`
+    CREATE TABLE IF NOT EXISTS events (
+      id BIGSERIAL PRIMARY KEY,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      name TEXT NOT NULL,
+      visitor_id TEXT NOT NULL,
+      session_id TEXT NOT NULL,
+      path TEXT,
+      props JSONB NOT NULL DEFAULT '{}'::jsonb,
+      country TEXT,
+      region TEXT,
+      city TEXT,
+      device TEXT,
+      browser TEXT,
+      os TEXT,
+      referrer TEXT
+    )`
+  await sql`CREATE INDEX IF NOT EXISTS events_created_at_idx ON events (created_at DESC)`
+  await sql`CREATE INDEX IF NOT EXISTS events_session_idx ON events (session_id)`
+}
+
+// Returns null when no database is connected, so tracking degrades silently.
+export const getDb = async (): Promise<Sql | null> => {
+  const url = process.env.DATABASE_URL
+  if (!url) return null
+  const sql = (client ??= neon(url))
+  schemaReady ??= createSchema(sql).catch((error) => {
+    schemaReady = null
+    throw error
+  })
+  await schemaReady
+  return sql
+}
