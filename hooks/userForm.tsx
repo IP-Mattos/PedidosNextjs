@@ -91,7 +91,7 @@ export const useFormularioPedido = () => {
 
     setErrors(newErrors)
     setIsFormValid(valid)
-    return valid
+    return { valid, invalidFields: Object.keys(newErrors) }
   }
 
   return {

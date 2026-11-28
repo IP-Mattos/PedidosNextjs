@@ -2,6 +2,7 @@
 import React from 'react'
 import Image from 'next/image'
 import { PDFDownloadLink } from '@react-pdf/renderer'
+import { track } from '@vercel/analytics'
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { useFormularioPedido } from '../hooks/userForm'
@@ -28,6 +29,7 @@ const HomePage: React.FC = () => {
   } = useFormularioPedido()
 
   const handleReset = () => {
+    track('Form Reset')
     updateFormData('nombre', '')
     updateFormData('direccion', '')
     updateFormData('telefono', '')
@@ -41,11 +43,24 @@ const HomePage: React.FC = () => {
   }
 
   const handleSubmit = () => {
-    if (!validate()) {
+    const { valid, invalidFields } = validate()
+    if (!valid) {
+      track('Validation Failed', { fields: invalidFields.join(',') })
       alert('Por favor, completa todos los campos requeridos.')
       return
     }
+    track('Order Validated', orderSummary())
   }
+
+  // Order metrics only: never send customer name, address or phone to analytics.
+  const orderSummary = () => ({
+    paid: formData.pago,
+    bags: Number(formData.cantidadBolsa) || 0,
+    boxes: Number(formData.cantidadCaja) || 0,
+    packages: cleanFormData.fundasPaquetes.length,
+    beverages: cleanFormData.bebidas.length,
+    others: cleanFormData.otros.length
+  })
 
   const currentDate = format(new Date(), 'eeee d MMMM yyyy', { locale: es })
 
@@ -148,7 +163,7 @@ const HomePage: React.FC = () => {
       </div>
 
       {isFormValid && (
-        <div className='flex justify-center mt-6'>
+        <div className='flex justify-center mt-6' onClick={() => track('PDF Downloaded', orderSummary())}>
           <PDFDownloadLink
             document={<PdfDocument data={cleanFormData} />}
             fileName={`Pedido_${formData.nombre}_${currentDate}.pdf`}
