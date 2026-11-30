@@ -16,6 +16,10 @@ export default function AdminLoginPage({ searchParams }: { searchParams: { error
           className='mb-3 w-full rounded-md border border-gray-300 p-2'
         />
         {searchParams.error && <p className='mb-3 text-sm text-red-600'>Contraseña incorrecta.</p>}
+        <label className='mb-4 flex items-center gap-2 text-sm text-gray-600'>
+          <input type='checkbox' name='remember' defaultChecked className='rounded border-gray-300' />
+          Mantener la sesión iniciada
+        </label>
         <button type='submit' className='w-full rounded-md bg-blue-500 p-2 text-white hover:bg-blue-600'>
           Entrar
         </button>

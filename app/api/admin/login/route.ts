@@ -4,6 +4,7 @@ import { ADMIN_COOKIE, SESSION_TTL_SECONDS, checkPassword, createSessionToken } 
 export async function POST(req: NextRequest) {
   const form = await req.formData().catch(() => null)
   const password = form?.get('password')
+  const remember = form?.get('remember') === 'on'
 
   if (typeof password !== 'string' || !checkPassword(password)) {
     // Slow down brute-force attempts.
@@ -17,7 +18,9 @@ export async function POST(req: NextRequest) {
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'strict',
     path: '/',
-    maxAge: SESSION_TTL_SECONDS
+    // "Remember me": persist the cookie for 30 days. Without it, the browser
+    // clears the session cookie when it closes.
+    ...(remember ? { maxAge: SESSION_TTL_SECONDS } : {})
   })
   return response
 }
